@@ -739,7 +739,7 @@ class LockoutWorld {
     this.mats = this.makeMats();
     this.buildWorld();
     Object.entries(NPC_DEFS).forEach(([id, d]) => this.addNPC(id, d));
-    this.player = this.makeFigure({ model: "33", idle: "Talking3", talk: "Talking", gesture: "Pointing" });
+    this.player = this.makeFigure({ model: "33", grey: true, idle: "Talking3", talk: "Talking", gesture: "Pointing" });
     this.player.g.position.set(0, 0, 4.5); this.player.g.rotation.y = Math.PI; this.scene.add(this.player.g);
     this.player.g.add(this.makeLabel("ROB MANFRED", "YOU · COMMISSIONER", "#93c5fd"));
     this.ringFx = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.03, 8, 40), new THREE.MeshBasicMaterial({ color: "#4ade80", transparent: true, opacity: 0 }));
@@ -813,6 +813,15 @@ class LockoutWorld {
     const m = THREE.SkeletonUtils.clone(src); g.add(m);
     if (o.scale) m.scale.setScalar(o.scale);
     m.traverse(x => { if (x.isMesh) { x.raycast = () => {}; x.castShadow = !this.lite && !o.lo; x.receiveShadow = false;
+      if (o.grey && x.material && (/hair/i.test(x.material.name) || /_Body$/.test(x.name))) { const isHair = /hair/i.test(x.material.name);
+        x.geometry.computeBoundingBox(); const bb = x.geometry.boundingBox, top = bb.max.y, rng = (bb.max.y - bb.min.y) / 1.78;
+        x.material = x.material.clone(); x.material.customProgramCacheKey = () => "greyhair" + isHair;
+        x.material.onBeforeCompile = sh => {
+          sh.vertexShader = "varying float vBindY;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vBindY = position.y;");
+          sh.fragmentShader = "varying float vBindY;\n" + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+            float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+            float hairMask = ${isHair ? "1.0" : `smoothstep(${(top - 0.15 * rng).toFixed(3)}, ${(top - 0.09 * rng).toFixed(3)}, vBindY) * (1.0 - smoothstep(0.05, 0.16, lum))`};
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13 + lum * 1.8) * vec3(0.92, 0.90, 0.86), hairMask);`); }; }
       if (o.tint && x.material && /body/i.test(x.material.name)) { x.material = x.material.clone(); x.material.color.multiply(new THREE.Color(o.tint)); } } });
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 1.85, 8).translate(0, 0.92, 0), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
     g.add(hit);
