@@ -858,18 +858,19 @@ class LockoutWorld {
   }
   makeCap(color) {
     // snug six-panel ball cap: shallow crown, curved front-only bill, top button, embroidered red maple leaf
-    const g = new THREE.Group(), capM = new THREE.MeshStandardMaterial({ color, roughness: 0.92 });
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.1, 32, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), capM); crown.scale.set(0.98, 0.68, 1.04); crown.position.set(0, 0.148, 0.004); g.add(crown);
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.099, 0.022, 32, 1, true), capM); band.scale.set(0.98, 1, 1.04); band.position.set(0, 0.139, 0.004); g.add(band);
-    const btn = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 6), capM); btn.position.set(0, 0.217, 0.004); g.add(btn);
+    const g = new THREE.Group(), capM = new THREE.MeshStandardMaterial({ color, roughness: 0.92, side: THREE.DoubleSide });
+    const Y = 0.138, Z = 0.02;   // band line: just above the brow, wraps below the scalp all the way round
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.112, 36, 18, 0, Math.PI * 2, 0, Math.PI * 0.5), capM); crown.scale.set(0.96, 0.86, 1.1); crown.position.set(0, Y, Z); g.add(crown);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.11, 0.05, 36, 1, true), capM); band.scale.set(0.96, 1, 1.1); band.position.set(0, Y - 0.022, Z); g.add(band);
+    const btn = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 6), capM); btn.position.set(0, Y + 0.096, Z); g.add(btn);
     const bs = new THREE.Shape(); bs.moveTo(-0.075, 0); bs.quadraticCurveTo(-0.072, 0.085, 0, 0.096); bs.quadraticCurveTo(0.072, 0.085, 0.075, 0); bs.lineTo(-0.075, 0);
     const billG = new THREE.ExtrudeGeometry(bs, { depth: 0.005, bevelEnabled: false, curveSegments: 16 }); billG.rotateX(Math.PI / 2);
     const pos = billG.attributes.position; for (let i = 0; i < pos.count; i++) { const x = pos.getX(i); pos.setY(i, pos.getY(i) - x * x * 2.2); } billG.computeVertexNormals();
-    const bill = new THREE.Mesh(billG, capM); bill.position.set(0, 0.142, 0.078); bill.rotation.x = 0.04; g.add(bill);
+    const bill = new THREE.Mesh(billG, capM); bill.position.set(0, Y - 0.04, Z + 0.075); bill.rotation.x = 0.12; g.add(bill);
     const leaf = canvasTex(128, 128, (x, w, h) => { x.clearRect(0, 0, w, h); x.font = "100px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
       x.fillText("\u{1F341}", 64, 70); x.globalCompositeOperation = "source-in"; x.fillStyle = "#d4102a"; x.fillRect(0, 0, w, h); });
     const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.055, 0.055), new THREE.MeshStandardMaterial({ map: leaf, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }));
-    logo.position.set(0, 0.175, 0.094); logo.rotation.x = -0.42; g.add(logo);
+    logo.position.set(0, Y + 0.04, Z + 0.112); logo.rotation.x = -0.35; g.add(logo);
     return g;
   }
   addProps(m, head, P) {
