@@ -650,19 +650,24 @@ const DOORS = [
   { r: [-1.4, 1.4, 7.3, 8.7], a: "R", b: "T", p: [0, 8] },
   { r: [-1.4, 1.4, 23.8, 25.2], a: "T", b: "F", p: [0, 24.6], field: true },
 ];
-const OBST = [[-7.4, 7.4, -1.4, 1.4], [-20.4, -17.6, -1.2, 1.2], [23.5, 28.5, -7.4, -5.6], [-10.6, -8.2, -7.6, -6.4]];
+const OBST = [[-7.4, 7.4, -1.4, 1.4], [-20.4, -17.6, -1.2, 1.2], [23.5, 28.5, -7.4, -5.6], [-10.6, -8.2, -7.6, -6.4],
+  // bargaining-room chairs (7 per side), credenza
+  ...[-3, -2, -1, 0, 1, 2, 3].flatMap(i => [[i * 2.05 - 0.32, i * 2.05 + 0.32, 1.55, 2.2], [i * 2.05 - 0.32, i * 2.05 + 0.32, -2.2, -1.55]]), [1.5, 7.5, -7.75, -6.85],
+  // owners' suite sofas, lobby sofas + plants
+  [-25.3, -23.7, -6.1, -4.9], [-25.3, -23.7, 4.6, 5.8], [-14.3, -12.7, -6.1, -4.9], [16.2, 17.8, -7.5, -6.5], [19.2, 20.8, -7.5, -6.5],
+  ...[[14, -8], [31, 8.5], [14, 8.5], [31, -8.5]].map(([x, z]) => [x - 0.45, x + 0.45, z - 0.45, z + 0.45])];
 const DETOUR = [[-7.4, 7.4, -1.4, 1.4], [-20.4, -17.6, -1.2, 1.2]];
 const ZONE_NAMES = { O: "Owners' Suite", R: "Marriott Salon B · Bargaining Room", L: "Press Lobby", T: "Stadium Tunnel", F: "The Field" };
 const inR = (r, x, z, m = 0) => x > r[0] - m && x < r[1] + m && z > r[2] - m && z < r[3] + m;
 
 const NPC_DEFS = {
   meyer:        { pos: [-3, -2.4], face: 0, talk: [-3, 2.5], r: 5.2, look: { model: "28", idle: "Talking3", talk: "Talking1", gesture: "Pointing" } },
-  boras:        { pos: [3.4, -2.4], face: 0, talk: [3.4, 2.5], r: 5.2, look: { model: "23", idle: "Talking2", talk: "Talking", gesture: "Secret" } },
-  scherzer:     { pos: [-6, -5], face: 0, r: 2.4, pace: [[-6.5, -5], [6.5, -5]], look: { model: "08", idle: "Disappointed", talk: "Yelling", gesture: "AngryPoint" } },
-  nutting:      { pos: [-20.3, -1.9], face: 0.25, talk: [-20.4, 2.8], r: 4.9, look: { model: "12", idle: "Talking3", talk: "Talking2", gesture: "ShakeNo", tint: "#b9b2a6" } },
-  fisher:       { pos: [-21.9, 0.4], face: 1.1, talk: [-22.8, 2.8], r: 3.2, look: { model: "23", idle: "Talking2", talk: "Talking1", gesture: "Arguing", tint: "#8fa08e" } },
-  walter:       { pos: [-17.6, -1.9], face: -0.25, talk: [-17.6, 2.8], r: 4.9, look: { model: "33", idle: "Talking3", talk: "Talking", gesture: "Pointing", tint: "#9aa3b8" } },
-  steinbrenner: { pos: [-16.0, 0.4], face: -1.1, talk: [-15.2, 2.8], r: 3.2, look: { model: "12", idle: "Talking2", talk: "Talking1", gesture: "Arguing", tint: "#6f7fb0" } },
+  boras:        { pos: [3.4, -2.4], face: 0, talk: [3.4, 2.5], r: 5.2, look: { model: "23", grey: "white", idle: "Talking2", talk: "Talking", gesture: "Secret", props: { phone: true } } },
+  scherzer:     { pos: [-6, -5], face: 0, r: 2.4, pace: [[-6.5, -5], [6.5, -5]], look: { model: "23", idle: "Disappointed", talk: "Yelling", gesture: "AngryPoint", props: { cap: "#134a8e", beard: "#3b2618" } } },
+  nutting:      { pos: [-20.3, -1.9], face: 0.25, talk: [-20.4, 2.8], r: 4.9, look: { model: "33", grey: true, idle: "Talking3", talk: "Talking2", gesture: "ShakeNo", props: { pocket: "#c9a227" } } },
+  fisher:       { pos: [-21.9, 0.4], face: 1.1, talk: [-22.8, 2.8], r: 3.2, look: { model: "23", grey: true, idle: "Talking2", talk: "Talking1", gesture: "Arguing", props: { pocket: "#0e5c3a" } } },
+  walter:       { pos: [-17.6, -1.9], face: -0.25, talk: [-17.6, 2.8], r: 4.9, look: { model: "33", grey: true, idle: "Talking3", talk: "Talking", gesture: "Pointing", props: { pocket: "#0a4fa3" } } },
+  steinbrenner: { pos: [-16.0, 0.4], face: -1.1, talk: [-15.2, 2.8], r: 3.2, look: { model: "23", idle: "Talking2", talk: "Talking1", gesture: "Arguing", props: { pocket: "#1c2a5c" } } },
 };
 const OWNERS = ["nutting", "fisher", "walter", "steinbrenner"];
 const POOLS = {
@@ -815,17 +820,30 @@ class LockoutWorld {
     m.traverse(x => { if (x.isMesh) { x.raycast = () => {}; x.castShadow = !this.lite && !o.lo; x.receiveShadow = false;
       if (o.grey && x.material && (/hair/i.test(x.material.name) || /_Body$/.test(x.name))) { const isHair = /hair/i.test(x.material.name);
         x.geometry.computeBoundingBox(); const bb = x.geometry.boundingBox, top = bb.max.y, rng = (bb.max.y - bb.min.y) / 1.78;
-        x.material = x.material.clone(); x.material.customProgramCacheKey = () => "greyhair" + isHair;
+        x.material = x.material.clone(); x.material.customProgramCacheKey = () => "greyhair" + isHair + o.grey;
         x.material.onBeforeCompile = sh => {
           sh.vertexShader = "varying float vBindY;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vBindY = position.y;");
           sh.fragmentShader = "varying float vBindY;\n" + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
             float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
             float hairMask = ${isHair ? "1.0" : `smoothstep(${(top - 0.15 * rng).toFixed(3)}, ${(top - 0.09 * rng).toFixed(3)}, vBindY) * (1.0 - smoothstep(0.05, 0.16, lum))`};
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13 + lum * 1.8) * vec3(0.92, 0.90, 0.86), hairMask);`); }; }
+            diffuseColor.rgb = mix(diffuseColor.rgb, ${o.grey === "white" ? "vec3(0.42 + lum * 1.2) * vec3(0.95, 0.94, 0.91)" : "vec3(0.13 + lum * 1.8) * vec3(0.92, 0.90, 0.86)"}, hairMask);`); }; }
+      if (o.props && o.props.beard && /_Body$/.test(x.name)) { x.geometry.computeBoundingBox(); const bb = x.geometry.boundingBox, top = bb.max.y, rng = (bb.max.y - bb.min.y) / 1.78;
+        const bc = new THREE.Color(o.props.beard); x.material = x.material.clone(); x.material.customProgramCacheKey = () => "beard";
+        x.material.onBeforeCompile = sh => {
+          sh.vertexShader = "varying vec3 vBind;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vBind = position;");
+          sh.fragmentShader = "varying vec3 vBind;\n" + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+            float yb = (vBind.y - ${top.toFixed(4)}) / ${rng.toFixed(4)};            // meters below top of head
+            float zf = (vBind.z - ${bb.min.z.toFixed(4)}) / ${rng.toFixed(4)};
+            float jaw = smoothstep(-0.25, -0.225, yb) * (1.0 - smoothstep(-0.18, -0.16, yb));
+            float n = fract(sin(dot(floor(vBind.xy * ${(2600 * rng).toFixed(1)}), vec2(12.99, 78.23))) * 43758.5);
+            float skin = smoothstep(0.12, 0.25, diffuseColor.r - diffuseColor.b);
+            float m = jaw * skin * (0.8 + 0.2 * n);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${bc.r.toFixed(3)}, ${bc.g.toFixed(3)}, ${bc.b.toFixed(3)}), m * 0.7);`); }; }
       if (o.tint && x.material && /body/i.test(x.material.name)) { x.material = x.material.clone(); x.material.color.multiply(new THREE.Color(o.tint)); } } });
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 1.85, 8).translate(0, 0.92, 0), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
     g.add(hit);
     const hand = m.getObjectByName("RightHand") || g, head = m.getObjectByName("Head") || g;
+    if (o.props) this.addProps(m, head, o.props);
     const mixer = new THREE.AnimationMixer(m);
     const f = { g, m, hit, hand, head, mixer, actions: {}, cur: null, phase: Math.random() * 6, speed: 0,
       idle: o.idle || "Talking3", talk: o.talk || "Talking", gestureClip: o.gesture || "Arguing", walk: o.walk || "Walking", force: o.force || null,
@@ -833,6 +851,23 @@ class LockoutWorld {
     this.play(f, f.force || f.idle, 0); mixer.update(0.016);
     (this.figures = this.figures || []).push(f);
     return f;
+  }
+  addProps(m, head, P) {
+    m.updateMatrixWorld(true);
+    // a mount whose axes match the figure (Y up, Z forward, meters) in bind pose, then rides the bone
+    const mount = bone => { const h = new THREE.Group(); const ws = bone.getWorldScale(new THREE.Vector3()).x || 1; h.scale.setScalar(1 / ws);
+      h.quaternion.copy(bone.getWorldQuaternion(new THREE.Quaternion()).invert()); bone.add(h); return h; };
+    const hold = mount(head);
+    const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, ...o });
+    if (P.cap) { const capM = M(P.cap, { roughness: 0.85 });
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(0.104, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), capM); crown.scale.set(1, 0.85, 1.1); crown.position.set(0, 0.152, -0.005); hold.add(crown);
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.008, 24, 1, false, -Math.PI / 2, Math.PI), capM); brim.scale.set(1, 1, 0.95); brim.position.set(0, 0.155, 0.095); brim.rotation.x = 0.12; hold.add(brim);
+      const logo = canvasTex(128, 128, (x, w, h) => { x.fillStyle = "#fff"; x.beginPath(); x.arc(64, 64, 58, 0, 7); x.fill(); x.fillStyle = "#c8102e"; x.beginPath();
+        [[64, 14], [74, 40], [98, 30], [88, 62], [108, 70], [78, 84], [82, 104], [64, 94], [46, 104], [50, 84], [20, 70], [40, 62], [30, 30], [54, 40]].forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.fill(); });
+      const badge = new THREE.Mesh(new THREE.CircleGeometry(0.03, 20), new THREE.MeshStandardMaterial({ map: logo, transparent: true })); badge.position.set(0, 0.19, 0.1); badge.rotation.x = -0.45; hold.add(badge); }
+    if (P.pocket || P.phone) { const ch = mount(m.getObjectByName("Spine2") || head);
+      if (P.pocket) { const sq = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.01), M(P.pocket, { roughness: 0.4 })); sq.position.set(0.1, 0.1, 0.125); ch.add(sq); } }
+    if (P.phone) { const hand = m.getObjectByName("LeftHand"); if (hand) { const ph = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.15, 0.01), M("#0b0d12", { roughness: 0.2, metalness: 0.6 })); ph.position.set(0, -0.07, 0.03); mount(hand).add(ph); } }
   }
   play(f, name, fade = 0.35) {
     if (f.cur === name) return; const clip = CAST.clips[name]; if (!clip) return;
@@ -928,7 +963,7 @@ class LockoutWorld {
     this.reporters = [];
     [[18.2, 1.8], [19.6, 3.4], [21, 1.6], [19.4, 0.2], [20.8, 4.6], [17.6, 4.2]].forEach(([x, z], i) => {
       if (this.lite && i > 3) return;
-      const f = this.makeFigure({ model: ["07", "12", "06", "07", "28", "12"][i], lo: i > 1, idle: "Talking3", talk: ["Pointing", "Talking", "Arguing", "Talking1", "Yelling", "Talking2"][i], tint: ["#ffffff", "#d8c9b0", "#ffffff", "#c7d2fe", "#ffffff", "#e5e7eb"][i] });
+      const f = this.makeFigure({ model: ["07", "12", "06", "07", "28", "12"][i], lo: i > 1, idle: "Talking3", talk: ["Pointing", "Talking", "Arguing", "Talking1", "Yelling", "Talking2"][i] });
       f.g.position.set(x, 0, z);
       if (i % 3 === 0) { const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.4, 6), M.steel); pole.position.set(0.35, 1.9, 0.6); pole.rotation.x = 1.0; f.g.add(pole);
         const mic = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.3, 4, 10), new THREE.MeshStandardMaterial({ color: "#6b7280", roughness: 1 })); mic.position.set(0.35, 2.5, 1.6); mic.rotation.x = 1.0; f.g.add(mic); }
@@ -1002,7 +1037,7 @@ class LockoutWorld {
     const raw = [...doors.map(d => ({ x: d.p[0], z: d.p[1] })), { x: to.x, z: to.z }];
     const out = []; let p0 = { x: from.x, z: from.z };
     const hits = (a, b, r) => { for (let i = 0; i <= 30; i++) { const t = i / 30; if (inR(r, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, 0.55)) return true; } return false; };
-    raw.forEach(p => { DETOUR.forEach(r => { if (!hits(p0, p, r)) return; const cz = (r[2] + r[3]) / 2, za = p0.z >= cz ? r[3] + 1.1 : r[2] - 1.1, zb = p.z >= cz ? r[3] + 1.1 : r[2] - 1.1;
+    raw.forEach(p => { DETOUR.forEach(r => { if (!hits(p0, p, r)) return; const cz = (r[2] + r[3]) / 2, za = p0.z >= cz ? r[3] + 1.5 : r[2] - 1.5, zb = p.z >= cz ? r[3] + 1.5 : r[2] - 1.5;
         if (za === zb) { out.push({ x: p0.x, z: za }, { x: p.x, z: za }); } else { const ex = (p0.x + p.x) / 2 < (r[0] + r[1]) / 2 ? r[0] - 1.2 : r[1] + 1.2; out.push({ x: ex, z: za }, { x: ex, z: zb }); } });
       out.push(p); p0 = p; });
     return out.filter(p => this.walkable(p.x, p.z) || p === out[out.length - 1]);
@@ -1017,6 +1052,13 @@ class LockoutWorld {
     return { pos: p, spot: n.talk ? { x: n.talk[0], z: n.talk[1] } : { x: p.x, z: p.z + 1.6 }, r: n.r };
   }
   approach(id) { const t = this.targetInfo(id); if (!t) return; this.interactId = id; this.replanT = 0; this.path = this.plan(this.player.g.position, this.snap(t.spot.x, t.spot.z) || t.spot); }
+
+  // solid people: blocks the player if the step would move INTO someone (moving away is always allowed, so you can't get stuck)
+  bodyAt(x, z, from) {
+    const R = 0.62; for (const f of this.figures || []) { if (f === this.player || !f.g.visible || !f.g.parent) continue;
+      const p = f.g.position; if (Math.abs(p.y) > 0.4) continue; const d = Math.hypot(p.x - x, p.z - z);
+      if (d < R && d < Math.hypot(p.x - from.x, p.z - from.z)) return true; } return false;
+  }
 
   /* ---------- input ---------- */
   bind() {
@@ -1053,7 +1095,7 @@ class LockoutWorld {
     const names = ["EARL MATHERS, 52", "DALE PREWITT, 44", "BRAYDEN 'MACROS' KOLB", "T. VASQUEZ-LUMB", "@GRINDSETGREG", "DOUG (VOLUNTEER)", "CROSSFIT CHAD", "INTERN KEVIN", "UNCLE RON"];
     const subs = ["SP · 67 MPH EEPHUS", "C · TWO BAD KNEES", "1B · 1.2M FOLLOWERS", "SS · ONE GLOVE (WRONG HAND)", "LF · WON'T DIVE", "2B · BROUGHT OWN BAT", "CF · DOING BURPEES", "RF · FROM ACCOUNTING", "3B · 'PLAYED IN '88'"];
     const scabCast = [["06", "AngryPoint"], ["12", "SitPose"], ["08", "Yelling"], ["28", null], ["06", "SitVictory"], ["23", null], ["08", "Jog"], ["12", "ShakeNo"], ["33", null]];
-    this.scabs = spots.map(([x, z], i) => { const [mdl, act] = scabCast[i]; const f = this.makeFigure({ model: mdl, lo: true, tint: looks[i][0], force: act, walk: "Jog" });
+    this.scabs = spots.map(([x, z], i) => { const [mdl, act] = scabCast[i]; const f = this.makeFigure({ model: mdl, lo: true, force: act, walk: "Jog" });
       if (act === "SitPose") f.m.position.y = -0.12;
       f.g.position.set(x, 0, z); f.g.rotation.y = Math.PI; f.g.add(this.makeLabel(names[i], subs[i], "#a3e635")); this.scene.add(f.g); return f; });
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), this.mats.white); this.scene.add(this.ball);
@@ -1099,7 +1141,9 @@ class LockoutWorld {
     const ml = Math.hypot(mx, mz); let moved = false;
     if (ml > 0) { const sp = 4.6 * Math.min(1, ml), vx = mx / ml * sp * dt, vz = mz / ml * sp * dt;
       const ox = pos.x, oz = pos.z;
-      if (this.walkable(pos.x + vx, pos.z + vz)) { pos.x += vx; pos.z += vz; } else if (this.walkable(pos.x + vx, pos.z)) pos.x += vx; else if (this.walkable(pos.x, pos.z + vz)) pos.z += vz;
+      const ok = (x, z) => this.walkable(x, z) && !this.bodyAt(x, z, pos);
+      if (ok(pos.x + vx, pos.z + vz)) { pos.x += vx; pos.z += vz; } else if (ok(pos.x + vx, pos.z)) pos.x += vx; else if (ok(pos.x, pos.z + vz)) pos.z += vz;
+      else { const sx = -vz, sz = vx; if (ok(pos.x + sx, pos.z + sz)) { pos.x += sx; pos.z += sz; } else if (ok(pos.x - sx, pos.z - sz)) { pos.x -= sx; pos.z -= sz; } }
       const dd = Math.hypot(pos.x - ox, pos.z - oz); moved = dd > 0.0005;
       if (!moved && this.path.length) { this.stuck = (this.stuck || 0) + dt; if (this.stuck > 0.4) { this.path.shift(); this.stuck = 0; } } else this.stuck = 0;
       const ty = Math.atan2(mx, mz); let dy = ty - P.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); P.g.rotation.y += dy * Math.min(1, dt * 12);
