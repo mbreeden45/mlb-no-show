@@ -28,8 +28,8 @@ import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 window.THREE = Object.assign({}, T, { GLTFLoader, SkeletonUtils, RoomEnvironment, EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, OutputPass });
 // ---- cast loader (Mixamo characters + clips) ----
-const CHAR_IDS = ["06", "07", "08", "12", "23", "28", "33"];
-const CLIPS = ["Walking", "Jog", "Talking", "Talking1", "Talking2", "Talking3", "Arguing", "Yelling", "Pointing", "AngryPoint", "ShakeNo", "Disappointed", "Secret",
+const CHAR_IDS = ["01", "06", "07", "08", "12", "23", "28", "33"];
+const CLIPS = ["Idle", "BaseballIdle", "Pitching", "Catcher", "Walking", "Jog", "Talking", "Talking1", "Talking2", "Talking3", "Arguing", "Yelling", "Pointing", "AngryPoint", "ShakeNo", "Disappointed", "Secret",
   "SitIdle", "SitTalk", "SitThumbs", "SitVictory", "SitDisapproval", "SitPose", "Sitting"];
 const norm = n => n.replace(/^mixamorig\d*/, "");
 const lite = Math.min(innerWidth, innerHeight) < 600 || matchMedia("(pointer:coarse)").matches;
@@ -661,13 +661,13 @@ const ZONE_NAMES = { O: "Owners' Suite", R: "Marriott Salon B · Bargaining Room
 const inR = (r, x, z, m = 0) => x > r[0] - m && x < r[1] + m && z > r[2] - m && z < r[3] + m;
 
 const NPC_DEFS = {
-  meyer:        { pos: [-3, -2.4], face: 0, talk: [-3, 2.5], r: 5.2, look: { model: "28", idle: "Talking3", talk: "Talking1", gesture: "Pointing" } },
-  boras:        { pos: [3.4, -2.4], face: 0, talk: [3.4, 2.5], r: 5.2, look: { model: "23", grey: "white", idle: "Talking2", talk: "Talking", gesture: "Secret", props: { phone: true } } },
-  scherzer:     { pos: [-6, -5], face: 0, r: 2.4, pace: [[-6.5, -5], [6.5, -5]], look: { model: "23", idle: "Disappointed", talk: "Yelling", gesture: "AngryPoint", props: { cap: "#134a8e", beard: "#3b2618" } } },
-  nutting:      { pos: [-20.3, -1.9], face: 0.25, talk: [-20.4, 2.8], r: 4.9, look: { model: "33", grey: true, idle: "Talking3", talk: "Talking2", gesture: "ShakeNo", props: { pocket: "#c9a227" } } },
-  fisher:       { pos: [-21.9, 0.4], face: 1.1, talk: [-22.8, 2.8], r: 3.2, look: { model: "23", grey: true, idle: "Talking2", talk: "Talking1", gesture: "Arguing", props: { pocket: "#0e5c3a" } } },
-  walter:       { pos: [-17.6, -1.9], face: -0.25, talk: [-17.6, 2.8], r: 4.9, look: { model: "33", grey: true, idle: "Talking3", talk: "Talking", gesture: "Pointing", props: { pocket: "#0a4fa3" } } },
-  steinbrenner: { pos: [-16.0, 0.4], face: -1.1, talk: [-15.2, 2.8], r: 3.2, look: { model: "23", idle: "Talking2", talk: "Talking1", gesture: "Arguing", props: { pocket: "#1c2a5c" } } },
+  meyer:        { pos: [-3, -2.4], face: 0, talk: [-3, 2.5], r: 5.2, look: { model: "28", talk: "Talking1", gesture: "Pointing" } },
+  boras:        { pos: [3.4, -2.4], face: 0, talk: [3.4, 2.5], r: 5.2, look: { model: "23", grey: "white", talk: "Talking", gesture: "Secret", props: { phone: true } } },
+  scherzer:     { pos: [-6, -5], face: 0, r: 2.4, pace: [[-6.5, -5], [6.5, -5]], look: { model: "01", idle: "Disappointed", talk: "Yelling", gesture: "AngryPoint", props: { cap: "#1d4fd8", beard: "#2e1d12", sideHair: "#2e1d12", shirt: "#1f4fbf" } } },
+  nutting:      { pos: [-20.3, -1.9], face: 0.25, talk: [-20.4, 2.8], r: 4.9, look: { model: "33", grey: true, talk: "Talking2", gesture: "ShakeNo", props: { pocket: "#c9a227" } } },
+  fisher:       { pos: [-21.9, 0.4], face: 1.1, talk: [-22.8, 2.8], r: 3.2, look: { model: "23", grey: true, talk: "Talking1", gesture: "Arguing", props: { pocket: "#0e5c3a" } } },
+  walter:       { pos: [-17.6, -1.9], face: -0.25, talk: [-17.6, 2.8], r: 4.9, look: { model: "33", grey: true, talk: "Talking", gesture: "Pointing", props: { pocket: "#0a4fa3" } } },
+  steinbrenner: { pos: [-16.0, 0.4], face: -1.1, talk: [-15.2, 2.8], r: 3.2, look: { model: "23", talk: "Talking1", gesture: "Arguing", props: { pocket: "#1c2a5c" } } },
 };
 const OWNERS = ["nutting", "fisher", "walter", "steinbrenner"];
 const POOLS = {
@@ -744,7 +744,7 @@ class LockoutWorld {
     this.mats = this.makeMats();
     this.buildWorld();
     Object.entries(NPC_DEFS).forEach(([id, d]) => this.addNPC(id, d));
-    this.player = this.makeFigure({ model: "33", grey: true, idle: "Talking3", talk: "Talking", gesture: "Pointing" });
+    this.player = this.makeFigure({ model: "33", grey: true, talk: "Talking", gesture: "Pointing" });
     this.player.g.position.set(0, 0, 4.5); this.player.g.rotation.y = Math.PI; this.scene.add(this.player.g);
     this.player.g.add(this.makeLabel("ROB MANFRED", "YOU · COMMISSIONER", "#93c5fd"));
     this.ringFx = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.03, 8, 40), new THREE.MeshBasicMaterial({ color: "#4ade80", transparent: true, opacity: 0 }));
@@ -836,9 +836,13 @@ class LockoutWorld {
             float zf = (vBind.z - ${bb.min.z.toFixed(4)}) / ${rng.toFixed(4)};
             float jaw = smoothstep(-0.25, -0.225, yb) * (1.0 - smoothstep(-0.18, -0.16, yb));
             float n = fract(sin(dot(floor(vBind.xy * ${(2600 * rng).toFixed(1)}), vec2(12.99, 78.23))) * 43758.5);
-            float skin = smoothstep(0.12, 0.25, diffuseColor.r - diffuseColor.b);
-            float m = jaw * skin * (0.8 + 0.2 * n);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${bc.r.toFixed(3)}, ${bc.g.toFixed(3)}, ${bc.b.toFixed(3)}), m * 0.7);`); }; }
+            float skin = smoothstep(0.03, 0.12, diffuseColor.r - diffuseColor.b);
+            float side = ${o.props.sideHair ? "smoothstep(-0.16, -0.13, yb) * (1.0 - smoothstep(-0.05, -0.03, yb)) * (1.0 - smoothstep(0.62, 0.7, zf / max(0.001, " + ((bb.max.z - bb.min.z) / rng).toFixed(4) + ")))" : "0.0"};
+            float red = smoothstep(0.18, 0.3, diffuseColor.r - diffuseColor.g) * step(-0.3, yb);   // scrub the model's painted red face marks
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(diffuseColor.r * 0.82, diffuseColor.r * 0.62, diffuseColor.r * 0.5), red * 0.9);
+            float m = max(jaw, side) * skin * (0.8 + 0.2 * n);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${bc.r.toFixed(3)}, ${bc.g.toFixed(3)}, ${bc.b.toFixed(3)}), m * 0.82);`); }; }
+      if (o.props && o.props.shirt && /_Shirt$/.test(x.name)) { x.material = x.material.clone(); x.material.color.set(o.props.shirt); }
       if (o.tint && x.material && /body/i.test(x.material.name)) { x.material = x.material.clone(); x.material.color.multiply(new THREE.Color(o.tint)); } } });
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 1.85, 8).translate(0, 0.92, 0), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
     g.add(hit);
@@ -846,11 +850,27 @@ class LockoutWorld {
     if (o.props) this.addProps(m, head, o.props);
     const mixer = new THREE.AnimationMixer(m);
     const f = { g, m, hit, hand, head, mixer, actions: {}, cur: null, phase: Math.random() * 6, speed: 0,
-      idle: o.idle || "Talking3", talk: o.talk || "Talking", gestureClip: o.gesture || "Arguing", walk: o.walk || "Walking", force: o.force || null,
+      idle: o.idle || "Idle", talk: o.talk || "Talking", gestureClip: o.gesture || "Arguing", walk: o.walk || "Walking", force: o.force || null,
       legs: [new THREE.Object3D(), new THREE.Object3D()], arms: [new THREE.Object3D(), new THREE.Object3D()], body: new THREE.Object3D() };
     this.play(f, f.force || f.idle, 0); mixer.update(0.016);
     (this.figures = this.figures || []).push(f);
     return f;
+  }
+  makeCap(color) {
+    // snug six-panel ball cap: shallow crown, curved front-only bill, top button, embroidered red maple leaf
+    const g = new THREE.Group(), capM = new THREE.MeshStandardMaterial({ color, roughness: 0.92 });
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.1, 32, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), capM); crown.scale.set(0.98, 0.68, 1.04); crown.position.set(0, 0.148, 0.004); g.add(crown);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.099, 0.022, 32, 1, true), capM); band.scale.set(0.98, 1, 1.04); band.position.set(0, 0.139, 0.004); g.add(band);
+    const btn = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 6), capM); btn.position.set(0, 0.217, 0.004); g.add(btn);
+    const bs = new THREE.Shape(); bs.moveTo(-0.075, 0); bs.quadraticCurveTo(-0.072, 0.085, 0, 0.096); bs.quadraticCurveTo(0.072, 0.085, 0.075, 0); bs.lineTo(-0.075, 0);
+    const billG = new THREE.ExtrudeGeometry(bs, { depth: 0.005, bevelEnabled: false, curveSegments: 16 }); billG.rotateX(Math.PI / 2);
+    const pos = billG.attributes.position; for (let i = 0; i < pos.count; i++) { const x = pos.getX(i); pos.setY(i, pos.getY(i) - x * x * 2.2); } billG.computeVertexNormals();
+    const bill = new THREE.Mesh(billG, capM); bill.position.set(0, 0.142, 0.078); bill.rotation.x = 0.04; g.add(bill);
+    const leaf = canvasTex(128, 128, (x, w, h) => { x.clearRect(0, 0, w, h); x.font = "100px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+      x.fillText("\u{1F341}", 64, 70); x.globalCompositeOperation = "source-in"; x.fillStyle = "#d4102a"; x.fillRect(0, 0, w, h); });
+    const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.055, 0.055), new THREE.MeshStandardMaterial({ map: leaf, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }));
+    logo.position.set(0, 0.175, 0.094); logo.rotation.x = -0.42; g.add(logo);
+    return g;
   }
   addProps(m, head, P) {
     m.updateMatrixWorld(true);
@@ -859,12 +879,7 @@ class LockoutWorld {
       h.quaternion.copy(bone.getWorldQuaternion(new THREE.Quaternion()).invert()); bone.add(h); return h; };
     const hold = mount(head);
     const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, ...o });
-    if (P.cap) { const capM = M(P.cap, { roughness: 0.85 });
-      const crown = new THREE.Mesh(new THREE.SphereGeometry(0.104, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), capM); crown.scale.set(1, 0.85, 1.1); crown.position.set(0, 0.152, -0.005); hold.add(crown);
-      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.008, 24, 1, false, -Math.PI / 2, Math.PI), capM); brim.scale.set(1, 1, 0.95); brim.position.set(0, 0.155, 0.095); brim.rotation.x = 0.12; hold.add(brim);
-      const logo = canvasTex(128, 128, (x, w, h) => { x.fillStyle = "#fff"; x.beginPath(); x.arc(64, 64, 58, 0, 7); x.fill(); x.fillStyle = "#c8102e"; x.beginPath();
-        [[64, 14], [74, 40], [98, 30], [88, 62], [108, 70], [78, 84], [82, 104], [64, 94], [46, 104], [50, 84], [20, 70], [40, 62], [30, 30], [54, 40]].forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.fill(); });
-      const badge = new THREE.Mesh(new THREE.CircleGeometry(0.03, 20), new THREE.MeshStandardMaterial({ map: logo, transparent: true })); badge.position.set(0, 0.19, 0.1); badge.rotation.x = -0.45; hold.add(badge); }
+    if (P.cap) hold.add(this.makeCap(P.cap));
     if (P.pocket || P.phone) { const ch = mount(m.getObjectByName("Spine2") || head);
       if (P.pocket) { const sq = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.01), M(P.pocket, { roughness: 0.4 })); sq.position.set(0.1, 0.1, 0.125); ch.add(sq); } }
     if (P.phone) { const hand = m.getObjectByName("LeftHand"); if (hand) { const ph = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.15, 0.01), M("#0b0d12", { roughness: 0.2, metalness: 0.6 })); ph.position.set(0, -0.07, 0.03); mount(hand).add(ph); } }
@@ -872,7 +887,7 @@ class LockoutWorld {
   play(f, name, fade = 0.35) {
     if (f.cur === name) return; const clip = CAST.clips[name]; if (!clip) return;
     let a = f.actions[name]; if (!a) { a = f.actions[name] = f.mixer.clipAction(clip); }
-    a.reset(); a.timeScale = name === f.idle ? ({ Talking3: 0.45, Talking2: 0.55, SitIdle: 1 }[name] || 0.6) : 1; a.enabled = true; a.setEffectiveWeight(1);
+    a.reset(); a.timeScale = name === f.idle ? ({ Talking3: 0.45, Talking2: 0.55 }[name] || 1) : 1; a.enabled = true; a.setEffectiveWeight(1);
     if (f.cur === null || fade === 0) a.time = Math.random() * clip.duration;
     a.play(); if (f.cur && f.actions[f.cur]) a.crossFadeFrom(f.actions[f.cur], fade, true);
     f.cur = name;
@@ -963,7 +978,7 @@ class LockoutWorld {
     this.reporters = [];
     [[18.2, 1.8], [19.6, 3.4], [21, 1.6], [19.4, 0.2], [20.8, 4.6], [17.6, 4.2]].forEach(([x, z], i) => {
       if (this.lite && i > 3) return;
-      const f = this.makeFigure({ model: ["07", "12", "06", "07", "28", "12"][i], lo: i > 1, idle: "Talking3", talk: ["Pointing", "Talking", "Arguing", "Talking1", "Yelling", "Talking2"][i] });
+      const f = this.makeFigure({ model: ["07", "12", "06", "07", "28", "12"][i], lo: i > 1, talk: ["Pointing", "Talking", "Arguing", "Talking1", "Yelling", "Talking2"][i] });
       f.g.position.set(x, 0, z);
       if (i % 3 === 0) { const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.4, 6), M.steel); pole.position.set(0.35, 1.9, 0.6); pole.rotation.x = 1.0; f.g.add(pole);
         const mic = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.3, 4, 10), new THREE.MeshStandardMaterial({ color: "#6b7280", roughness: 1 })); mic.position.set(0.35, 2.5, 1.6); mic.rotation.x = 1.0; f.g.add(mic); }
@@ -1094,9 +1109,8 @@ class LockoutWorld {
     const spots = [[0, 37.5], [0, 30.2], [7, 38], [4, 42.5], [-4, 42.5], [-7, 38], [-12, 50], [0, 56], [12, 50]];
     const names = ["EARL MATHERS, 52", "DALE PREWITT, 44", "BRAYDEN 'MACROS' KOLB", "T. VASQUEZ-LUMB", "@GRINDSETGREG", "DOUG (VOLUNTEER)", "CROSSFIT CHAD", "INTERN KEVIN", "UNCLE RON"];
     const subs = ["SP · 67 MPH EEPHUS", "C · TWO BAD KNEES", "1B · 1.2M FOLLOWERS", "SS · ONE GLOVE (WRONG HAND)", "LF · WON'T DIVE", "2B · BROUGHT OWN BAT", "CF · DOING BURPEES", "RF · FROM ACCOUNTING", "3B · 'PLAYED IN '88'"];
-    const scabCast = [["06", "AngryPoint"], ["12", "SitPose"], ["08", "Yelling"], ["28", null], ["06", "SitVictory"], ["23", null], ["08", "Jog"], ["12", "ShakeNo"], ["33", null]];
-    this.scabs = spots.map(([x, z], i) => { const [mdl, act] = scabCast[i]; const f = this.makeFigure({ model: mdl, lo: true, force: act, walk: "Jog" });
-      if (act === "SitPose") f.m.position.y = -0.12;
+    const scabCast = [["01", "Pitching"], ["12", "Catcher"], ["08", "BaseballIdle"], ["28", null], ["06", "BaseballIdle"], ["23", null], ["08", "Jog"], ["12", "BaseballIdle"], ["33", null]];
+    this.scabs = spots.map(([x, z], i) => { const [mdl, act] = scabCast[i]; const f = this.makeFigure({ model: mdl, lo: true, force: act, walk: "Jog", props: i < 2 ? { cap: i === 0 ? "#f97316" : "#111827" } : null });
       f.g.position.set(x, 0, z); f.g.rotation.y = Math.PI; f.g.add(this.makeLabel(names[i], subs[i], "#a3e635")); this.scene.add(f.g); return f; });
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), this.mats.white); this.scene.add(this.ball);
     // empty bleachers fans: 380 dots
