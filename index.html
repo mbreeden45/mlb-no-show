@@ -14,7 +14,39 @@
 <script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
 <script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
-<script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as T from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+window.THREE = Object.assign({}, T, { GLTFLoader, SkeletonUtils, RoomEnvironment, EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, OutputPass });
+// ---- cast loader (Mixamo characters + clips) ----
+const CHAR_IDS = ["06", "07", "08", "12", "23", "28", "33"];
+const CLIPS = ["Walking", "Jog", "Talking", "Talking1", "Talking2", "Talking3", "Arguing", "Yelling", "Pointing", "AngryPoint", "ShakeNo", "Disappointed", "Secret",
+  "SitIdle", "SitTalk", "SitThumbs", "SitVictory", "SitDisapproval", "SitPose", "Sitting"];
+const norm = n => n.replace(/^mixamorig\d*/, "");
+const lite = Math.min(innerWidth, innerHeight) < 600 || matchMedia("(pointer:coarse)").matches;
+const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
+const load = url => new Promise((res, rej) => L.load(url, res, undefined, rej));
+let done = 0; const total = CHAR_IDS.length * (lite ? 1 : 2) + CLIPS.length;
+const tick = () => { done++; window.dispatchEvent(new CustomEvent("castprogress", { detail: done / total })); };
+window.CAST = { ready: false, progress: () => done / total, chars: {}, lo: {}, clips: {} };
+window.CAST_READY = Promise.all([
+  ...CHAR_IDS.flatMap(id => (lite ? ["_lo"] : ["", "_lo"]).map(suf => load(`assets/chars/ch${id}${suf}.glb`).then(g => {
+    g.scene.traverse(o => { o.name = norm(o.name); if (o.isMesh) { o.frustumCulled = false; if (o.material) { o.material.envMapIntensity = 0.55; } } });
+    if (suf === "_lo" || lite) CAST.lo[id] = g.scene; if (suf === "" || lite) CAST.chars[id] = g.scene; tick(); }))),
+  ...CLIPS.map(n => load(`assets/anims/${n}.glb`).then(g => { const c = g.animations[0];
+    c.tracks = c.tracks.filter(t => !t.name.endsWith(".scale") && (!t.name.endsWith(".position") || /^mixamorig\d*Hips\./.test(t.name)));
+    c.tracks.forEach(t => (t.name = norm(t.name))); c.name = n; CAST.clips[n] = c; tick(); })),
+]).then(() => { CAST.ready = true; return CAST; });
+</script>
 <style>
   :root { --gold:#d4a83a; --gold2:#f6dc8a; --crimson:#e11d38; --cyan:#22d3ee; --ink:#05070f; }
   html,body { margin:0; background:#05070f; color:#eef2ff; font-family:Inter,system-ui,sans-serif; overflow-x:hidden; -webkit-tap-highlight-color:transparent; }
@@ -624,13 +656,13 @@ const ZONE_NAMES = { O: "Owners' Suite", R: "Marriott Salon B · Bargaining Room
 const inR = (r, x, z, m = 0) => x > r[0] - m && x < r[1] + m && z > r[2] - m && z < r[3] + m;
 
 const NPC_DEFS = {
-  meyer:        { pos: [-3, -2.4], face: 0, talk: [-3, 2.5], r: 5.2, look: { suit: "#25262c", tie: "#6b1a1a", hair: "#8d867c", style: "ring", glasses: true } },
-  boras:        { pos: [3.4, -2.4], face: 0, talk: [3.4, 2.5], r: 5.2, look: { suit: "#9aa0ab", tie: "#8a1630", hair: "#e4e0d8", style: "full", shirt: "#f3f1ec" } },
-  scherzer:     { pos: [-6, -5], face: 0, r: 2.4, pace: [[-6.5, -5], [6.5, -5]], look: { suit: "#1a1f2a", tie: null, hair: "#6b4a2e", style: "full", beard: "#5e4026", shirt: "#cfd6e0" } },
-  nutting:      { pos: [-20.3, -1.9], face: 0.25, talk: [-20.4, 2.8], r: 4.9, look: { suit: "#3a3a34", tie: "#c9a227", hair: "#b8b2a8", style: "full", glasses: true } },
-  fisher:       { pos: [-21.9, 0.4], face: 1.1, talk: [-22.8, 2.8], r: 3.2, look: { suit: "#2c3b2e", tie: "#0e5c3a", hair: "#c7c2b9", style: "ring" } },
-  walter:       { pos: [-17.6, -1.9], face: -0.25, talk: [-17.6, 2.8], r: 4.9, look: { suit: "#20232b", tie: "#0a4fa3", hair: "#d6d1c9", style: "full", glasses: true } },
-  steinbrenner: { pos: [-16.0, 0.4], face: -1.1, talk: [-15.2, 2.8], r: 3.2, look: { suit: "#13182a", tie: "#1c2a5c", hair: "#2e241e", style: "full" } },
+  meyer:        { pos: [-3, -2.4], face: 0, talk: [-3, 2.5], r: 5.2, look: { model: "28", idle: "Talking3", talk: "Talking1", gesture: "Pointing" } },
+  boras:        { pos: [3.4, -2.4], face: 0, talk: [3.4, 2.5], r: 5.2, look: { model: "23", idle: "Talking2", talk: "Talking", gesture: "Secret" } },
+  scherzer:     { pos: [-6, -5], face: 0, r: 2.4, pace: [[-6.5, -5], [6.5, -5]], look: { model: "08", idle: "Disappointed", talk: "Yelling", gesture: "AngryPoint" } },
+  nutting:      { pos: [-20.3, -1.9], face: 0.25, talk: [-20.4, 2.8], r: 4.9, look: { model: "12", idle: "Talking3", talk: "Talking2", gesture: "ShakeNo", tint: "#b9b2a6" } },
+  fisher:       { pos: [-21.9, 0.4], face: 1.1, talk: [-22.8, 2.8], r: 3.2, look: { model: "23", idle: "Talking2", talk: "Talking1", gesture: "Arguing", tint: "#8fa08e" } },
+  walter:       { pos: [-17.6, -1.9], face: -0.25, talk: [-17.6, 2.8], r: 4.9, look: { model: "33", idle: "Talking3", talk: "Talking", gesture: "Pointing", tint: "#9aa3b8" } },
+  steinbrenner: { pos: [-16.0, 0.4], face: -1.1, talk: [-15.2, 2.8], r: 3.2, look: { model: "12", idle: "Talking2", talk: "Talking1", gesture: "Arguing", tint: "#6f7fb0" } },
 };
 const OWNERS = ["nutting", "fisher", "walter", "steinbrenner"];
 const POOLS = {
@@ -682,6 +714,24 @@ class LockoutWorld {
     r.shadowMap.enabled = !this.lite; r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color("#04060c"); this.scene.fog = new THREE.Fog("#04060c", 30, 85);
     this.camera = new THREE.PerspectiveCamera(this.lite ? 55 : 42, 1, 0.1, 220);
+    // image-based lighting + filmic post chain
+    const pm = new THREE.PMREMGenerator(r); this.scene.environment = pm.fromScene(new THREE.RoomEnvironment(), 0.04).texture; pm.dispose();
+    if (!this.lite) {
+      const c = this.composer = new THREE.EffectComposer(r); c.addPass(new THREE.RenderPass(this.scene, this.camera));
+      this.bloom = new THREE.UnrealBloomPass(new THREE.Vector2(512, 512), 0.32, 0.55, 0.82); c.addPass(this.bloom);
+      c.addPass(new THREE.OutputPass());
+      this.grade = new THREE.ShaderPass({ uniforms: { tDiffuse: { value: null }, uTime: { value: 0 } }, vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
+        fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; varying vec2 vUv;
+          float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + uTime*7.0) * 43758.5453); }
+          void main(){ vec2 d = vUv-0.5; float ca = dot(d,d)*0.006;
+            vec3 col = vec3(texture2D(tDiffuse, vUv + d*ca).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - d*ca).b);
+            float l = dot(col, vec3(0.299,0.587,0.114)); col = mix(vec3(l), col, 1.08);              // slight saturation
+            col = col * vec3(1.02, 1.0, 0.97) + vec3(0.0, 0.004, 0.012) * (1.0 - l);                   // warm highs, teal shadows
+            col *= smoothstep(0.95, 0.28, length(d));                                               // vignette
+            col += (h(vUv*vec2(1920.0,1080.0)) - 0.5) * 0.035;                                       // film grain
+            gl_FragColor = vec4(col, 1.0); }` });
+      c.addPass(this.grade);
+    }
     this.camPos = new THREE.Vector3(0, 14, 16); this.camLook = new THREE.Vector3(0, 1, 0);
     this.ray = new THREE.Raycaster(); this.pickables = []; this.npcs = {}; this.labels = []; this.markers = {};
     this.keys = {}; this.stick = { x: 0, y: 0 }; this.path = []; this.locked = false; this.focusId = null; this.mode = "follow";
@@ -689,19 +739,20 @@ class LockoutWorld {
     this.mats = this.makeMats();
     this.buildWorld();
     Object.entries(NPC_DEFS).forEach(([id, d]) => this.addNPC(id, d));
-    this.player = this.makeFigure({ suit: "#1d2433", tie: "#1f3f8f", hair: "#9a948c", style: "ring", glasses: true });
+    this.player = this.makeFigure({ model: "33", idle: "Talking3", talk: "Talking", gesture: "Pointing" });
     this.player.g.position.set(0, 0, 4.5); this.player.g.rotation.y = Math.PI; this.scene.add(this.player.g);
     this.player.g.add(this.makeLabel("ROB MANFRED", "YOU · COMMISSIONER", "#93c5fd"));
     this.ringFx = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.03, 8, 40), new THREE.MeshBasicMaterial({ color: "#4ade80", transparent: true, opacity: 0 }));
     this.ringFx.rotation.x = Math.PI / 2; this.ringFx.position.y = 1.2; this.player.g.add(this.ringFx);
     this.clickFx = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.36, 32), new THREE.MeshBasicMaterial({ color: "#f6dc8a", transparent: true, opacity: 0, depthWrite: false }));
     this.clickFx.rotation.x = -Math.PI / 2; this.clickFx.position.y = 0.03; this.scene.add(this.clickFx);
+    this.keyLight = new THREE.PointLight("#ffe6cc", 0, 7, 2); this.keyLight.position.set(0.8, 0.4, 0.2); this.camera.add(this.keyLight); this.scene.add(this.camera);
     this.bind(); this.resize();
     this.clock = new THREE.Clock(); this.raf = requestAnimationFrame(this.loop);
   }
 
   makeMats() {
-    const S = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, ...o });
+    const S = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, envMapIntensity: 0.4, ...o });
     const carpet = canvasTex(256, 256, (x, w, h) => { x.fillStyle = "#1a2140"; x.fillRect(0, 0, w, h);
       x.strokeStyle = "rgba(212,168,58,.18)"; x.lineWidth = 2; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.beginPath(); const cx = i * 64 + 32, cy = j * 64 + 32; x.moveTo(cx, cy - 14); x.lineTo(cx + 14, cy); x.lineTo(cx, cy + 14); x.lineTo(cx - 14, cy); x.closePath(); x.stroke(); }
       for (let i = 0; i < 3000; i++) { x.fillStyle = `rgba(255,255,255,${Math.random() * .03})`; x.fillRect(Math.random() * w, Math.random() * h, 1, 1); } });
@@ -752,44 +803,39 @@ class LockoutWorld {
       x.font = "700 50px Oswald, Impact, sans-serif"; x.fillStyle = "#fff"; x.fillText(name, 34, 66);
       x.font = "600 26px Oswald, sans-serif"; x.fillStyle = color; x.fillText(sub, 36, 108); });
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, opacity: 0 }));
-    s.scale.set(2.6, 0.71, 1); s.position.y = 2.95; s.renderOrder = 10; s.userData.label = true; this.labels.push(s); return s;
+    s.scale.set(2.1, 0.57, 1); s.position.y = 2.35; s.renderOrder = 10; s.userData.label = true; this.labels.push(s); return s;
   }
 
   makeFigure(o) {
-    const g = new THREE.Group(), M = (c, extra = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .6, ...extra });
-    const suit = M(o.suit, { roughness: .55 }), skin = M(o.skin || "#c99a7c", { roughness: .5 }), shoe = M("#0a0a0b", { roughness: .3 }), shirt = M(o.shirt || "#f1efea");
-    const sh = m => { if (!this.lite) { m.castShadow = true; } return m; };
-    const mk = (geo, mat, x, y, z, parent = g) => { const m = sh(new THREE.Mesh(geo, mat)); m.position.set(x, y, z); parent.add(m); return m; };
-    const legs = [-0.13, 0.13].map(x => { const p = new THREE.Group(); p.position.set(x, 0.92, 0); g.add(p);
-      mk(new THREE.BoxGeometry(0.21, 0.88, 0.25).translate(0, -0.44, 0), suit, 0, 0, 0, p); mk(new THREE.BoxGeometry(0.23, 0.1, 0.38), shoe, 0, -0.88, 0.06, p); return p; });
-    const body = new THREE.Group(); g.add(body);
-    mk(new THREE.CylinderGeometry(0.37, 0.31, 0.84, 14), suit, 0, 1.33, 0, body).scale.z = 0.62;
-    mk(new THREE.SphereGeometry(0.39, 16, 10), suit, 0, 1.68, 0, body).scale.set(1.05, 0.32, 0.6);
-    mk(new THREE.BoxGeometry(0.17, 0.34, 0.04), shirt, 0, 1.56, 0.205, body);
-    if (o.tie) mk(new THREE.BoxGeometry(0.075, 0.42, 0.03), M(o.tie, { roughness: .35 }), 0, 1.5, 0.23, body);
-    mk(new THREE.BoxGeometry(0.11, 0.38, 0.035), suit, -0.1, 1.55, 0.215, body).rotation.z = -0.25;
-    mk(new THREE.BoxGeometry(0.11, 0.38, 0.035), suit, 0.1, 1.55, 0.215, body).rotation.z = 0.25;
-    const arms = [-0.43, 0.43].map(x => { const p = new THREE.Group(); p.position.set(x, 1.68, 0); body.add(p);
-      mk(new THREE.CylinderGeometry(0.09, 0.075, 0.74, 10).translate(0, -0.37, 0), suit, 0, 0, 0, p); mk(new THREE.SphereGeometry(0.075, 10, 8), skin, 0, -0.78, 0.01, p); return p; });
-    mk(new THREE.CylinderGeometry(0.075, 0.09, 0.16, 10), skin, 0, 1.82, 0, body);
-    const head = mk(new THREE.SphereGeometry(0.2, 24, 18), skin, 0, 2.03, 0.01, body); head.scale.set(0.95, 1.15, 1.02);
-    if (o.style === "full") mk(new THREE.SphereGeometry(0.212, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), M(o.hair, { roughness: .8 }), 0, 2.07, -0.005, body).scale.set(0.97, 1.08, 1.05);
-    if (o.style === "ring") mk(new THREE.SphereGeometry(0.208, 20, 12, 0, Math.PI * 2, Math.PI * 0.32, Math.PI * 0.2), M(o.hair, { roughness: .8 }), 0, 2.04, -0.01, body).scale.set(0.97, 1.12, 1.04);
-    if (o.beard) mk(new THREE.SphereGeometry(0.206, 20, 12, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.33), M(o.beard, { roughness: .9 }), 0, 2.03, 0.015, body).scale.set(0.97, 1.15, 1.05);
-    if (o.glasses) mk(new THREE.BoxGeometry(0.3, 0.035, 0.02), M("#111", { roughness: .2, metalness: .6 }), 0, 2.06, 0.205, body);
-    if (o.lanyard) mk(new THREE.BoxGeometry(0.12, 0.16, 0.02), M("#f8fafc"), 0, 1.38, 0.24, body);
-    if (o.cap) mk(new THREE.SphereGeometry(0.215, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.45), M(o.cap), 0, 2.08, 0, body);
-    if (o.cap) mk(new THREE.BoxGeometry(0.22, 0.02, 0.18), M(o.cap), 0, 2.1, 0.22, body);
-    return { g, legs, arms, body, phase: Math.random() * 6, speed: 0 };
+    // Realistic Mixamo cast. o.model = character id; o.lo forces the low-poly LOD (crowds / phones).
+    const g = new THREE.Group(); const id = o.model || "28";
+    const src = (o.lo || this.lite ? CAST.lo[id] : CAST.chars[id]) || CAST.chars[id];
+    const m = THREE.SkeletonUtils.clone(src); g.add(m);
+    if (o.scale) m.scale.setScalar(o.scale);
+    m.traverse(x => { if (x.isMesh) { x.raycast = () => {}; x.castShadow = !this.lite && !o.lo; x.receiveShadow = false;
+      if (o.tint && x.material && /body/i.test(x.material.name)) { x.material = x.material.clone(); x.material.color.multiply(new THREE.Color(o.tint)); } } });
+    const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 1.85, 8).translate(0, 0.92, 0), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+    g.add(hit);
+    const hand = m.getObjectByName("RightHand") || g, head = m.getObjectByName("Head") || g;
+    const mixer = new THREE.AnimationMixer(m);
+    const f = { g, m, hit, hand, head, mixer, actions: {}, cur: null, phase: Math.random() * 6, speed: 0,
+      idle: o.idle || "Talking3", talk: o.talk || "Talking", gestureClip: o.gesture || "Arguing", walk: o.walk || "Walking", force: o.force || null,
+      legs: [new THREE.Object3D(), new THREE.Object3D()], arms: [new THREE.Object3D(), new THREE.Object3D()], body: new THREE.Object3D() };
+    this.play(f, f.force || f.idle, 0); mixer.update(0.016);
+    (this.figures = this.figures || []).push(f);
+    return f;
+  }
+  play(f, name, fade = 0.35) {
+    if (f.cur === name) return; const clip = CAST.clips[name]; if (!clip) return;
+    let a = f.actions[name]; if (!a) { a = f.actions[name] = f.mixer.clipAction(clip); }
+    a.reset(); a.timeScale = name === f.idle ? ({ Talking3: 0.45, Talking2: 0.55, SitIdle: 1 }[name] || 0.6) : 1; a.enabled = true; a.setEffectiveWeight(1);
+    if (f.cur === null || fade === 0) a.time = Math.random() * clip.duration;
+    a.play(); if (f.cur && f.actions[f.cur]) a.crossFadeFrom(f.actions[f.cur], fade, true);
+    f.cur = name;
   }
   animFigure(f, dt, moving, gesture = 0) {
-    const amt = moving ? 1 : 0; f.phase += dt * (moving ? 9 : 1.6);
-    const s = Math.sin(f.phase) * 0.55 * amt;
-    f.legs[0].rotation.x = s; f.legs[1].rotation.x = -s;
-    f.arms[0].rotation.x = -s * 0.8; f.arms[1].rotation.x = s * 0.8;
-    f.arms[0].rotation.z = -0.06; f.arms[1].rotation.z = 0.06;
-    if (gesture) { f.arms[1].rotation.x = -1.1 - Math.sin(this.time * 5 + f.phase) * 0.45 * gesture; f.arms[1].rotation.z = 0.35; }
-    f.body.position.y = moving ? Math.abs(Math.cos(f.phase)) * 0.05 : Math.sin(this.time * 1.6 + f.phase) * 0.008;
+    let want = f.force || (moving ? f.walk : gesture >= 0.9 ? f.gestureClip : gesture > 0 ? f.talk : f.idle);
+    this.play(f, want); f.mixer.update(dt);
   }
 
   addNPC(id, def) {
@@ -799,14 +845,14 @@ class LockoutWorld {
     this.scene.add(f.g); this.npcs[id] = { ...def, id, f, home: def.pos.slice(), paceI: 1, gone: false, leaving: null };
     this.addMarker(id, f.g);
   }
-  addMarker(id, parent, y = 2.62) {
+  addMarker(id, parent, y = 2.05) {
     const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.12), new THREE.MeshStandardMaterial({ color: "#f6dc8a", emissive: "#d4a83a", emissiveIntensity: 1.6 }));
     m.position.y = y; m.visible = false; parent.add(m); this.markers[id] = m; return m;
   }
 
   buildWorld() {
     const M = this.mats, sc = this.scene;
-    sc.add(new THREE.HemisphereLight("#8ea3cf", "#1b140e", 0.55));
+    sc.add(new THREE.HemisphereLight("#8ea3cf", "#1b140e", 0.35));
     const dl = new THREE.DirectionalLight("#dfe7ff", 1.1); dl.position.set(8, 26, 14); dl.target.position.set(0, 0, 0);
     if (!this.lite) { dl.castShadow = true; dl.shadow.mapSize.set(2048, 2048); Object.assign(dl.shadow.camera, { left: -36, right: 36, top: 28, bottom: -20, near: 1, far: 70 }); dl.shadow.bias = -0.0005; }
     sc.add(dl, dl.target);
@@ -872,15 +918,16 @@ class LockoutWorld {
     // reporters
     this.reporters = [];
     [[18.2, 1.8], [19.6, 3.4], [21, 1.6], [19.4, 0.2], [20.8, 4.6], [17.6, 4.2]].forEach(([x, z], i) => {
-      const f = this.makeFigure({ suit: ["#4b5563", "#1f2937", "#7c2d12", "#374151", "#0f766e", "#3f3f46"][i], tie: i % 2 ? "#e5e7eb" : null, hair: ["#2b1d14", "#c9b18a", "#111", "#7a5a3a", "#3a2a1a", "#d1c7b7"][i], style: "full", lanyard: true, shirt: i % 2 ? "#f1efea" : "#93c5fd" });
+      if (this.lite && i > 3) return;
+      const f = this.makeFigure({ model: ["07", "12", "06", "07", "28", "12"][i], lo: i > 1, idle: "Talking3", talk: ["Pointing", "Talking", "Arguing", "Talking1", "Yelling", "Talking2"][i], tint: ["#ffffff", "#d8c9b0", "#ffffff", "#c7d2fe", "#ffffff", "#e5e7eb"][i] });
       f.g.position.set(x, 0, z);
-      if (i % 3 === 0) { const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.4, 6), M.steel); pole.position.set(0.35, 2.3, 0.6); pole.rotation.x = 1.0; f.g.add(pole);
-        const mic = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.3, 4, 10), new THREE.MeshStandardMaterial({ color: "#6b7280", roughness: 1 })); mic.position.set(0.35, 2.95, 1.6); mic.rotation.x = 1.0; f.g.add(mic); }
-      else if (i % 3 === 1) { this.box(0.32, 0.3, 0.55, M.black, 0.32, 1.95, 0.2, f.g); this.box(0.1, 0.1, 0.12, M.steel, 0.32, 1.95, 0.52, f.g); }
-      else { const rec = this.box(0.08, 0.16, 0.04, M.black, 0, 0, 0, f.g); f.arms[1].add(rec); rec.position.set(0, -0.8, 0.1); }
+      if (i % 3 === 0) { const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.4, 6), M.steel); pole.position.set(0.35, 1.9, 0.6); pole.rotation.x = 1.0; f.g.add(pole);
+        const mic = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.3, 4, 10), new THREE.MeshStandardMaterial({ color: "#6b7280", roughness: 1 })); mic.position.set(0.35, 2.5, 1.6); mic.rotation.x = 1.0; f.g.add(mic); }
+      else if (i % 3 === 1) { this.box(0.32, 0.3, 0.55, M.black, 0.3, 1.62, 0.15, f.g); this.box(0.1, 0.1, 0.12, M.steel, 0.3, 1.62, 0.47, f.g); }
+      else { const rec = this.box(0.04, 0.12, 0.025, M.black, 0, 0, 0, f.g); f.hand.add(rec); rec.position.set(0, 0.1, 0.04); }
       f.g.traverse(m => { if (m.isMesh) m.userData.pick = { type: "npc", id: "press" }; }); this.pickables.push(f.g); sc.add(f.g); this.reporters.push(f); });
-    const pl = this.makeLabel("PRESS POOL", "LEAK SOMETHING · ANYTHING", "#fb923c"); pl.position.set(19.5, 3.6, 2.4); sc.add(pl); this.pressLabel = pl;
-    this.addMarker("press", sc).position.set(19.5, 3.2, 2.4);
+    const pl = this.makeLabel("PRESS POOL", "LEAK SOMETHING · ANYTHING", "#fb923c"); pl.position.set(19.5, 3.0, 2.4); sc.add(pl); this.pressLabel = pl;
+    this.addMarker("press", sc).position.set(19.5, 2.6, 2.4);
     this.sign("PRESS LOBBY", "NO COMMENT · NO COMMENT · NO COMMENT", 14.6, 2.9, -9.83, 0, 3.6, "#fb923c");
 
     /* --- TUNNEL + GATE --- */
@@ -981,7 +1028,7 @@ class LockoutWorld {
   }
   tap(cx, cy) { if (this.locked) return; Audio.unlock(); const h = this.pick(cx, cy); if (!h) return;
     if (h.type === "floor") { if (h.field && !this.fieldOpen) return; this.walkTo(h.point.x, h.point.z); } else this.approach(h.id); }
-  resize() { const w = window.innerWidth, h = window.innerHeight; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.fov = (w < h ? 62 : this.lite ? 55 : 42); this.camera.updateProjectionMatrix(); }
+  resize() { const w = window.innerWidth, h = window.innerHeight, r = this.renderer; this.renderer.setSize(w, h, false); if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); } this.camera.aspect = w / h; this.camera.fov = (w < h ? 62 : this.lite ? 55 : 42); this.camera.updateProjectionMatrix(); }
 
   /* ---------- api for React ---------- */
   setLocked(v) { this.locked = v; if (v) { this.path = []; this.keys = {}; } }
@@ -996,16 +1043,20 @@ class LockoutWorld {
     const spots = [[0, 37.5], [0, 30.2], [7, 38], [4, 42.5], [-4, 42.5], [-7, 38], [-12, 50], [0, 56], [12, 50]];
     const names = ["EARL MATHERS, 52", "DALE PREWITT, 44", "BRAYDEN 'MACROS' KOLB", "T. VASQUEZ-LUMB", "@GRINDSETGREG", "DOUG (VOLUNTEER)", "CROSSFIT CHAD", "INTERN KEVIN", "UNCLE RON"];
     const subs = ["SP · 67 MPH EEPHUS", "C · TWO BAD KNEES", "1B · 1.2M FOLLOWERS", "SS · ONE GLOVE (WRONG HAND)", "LF · WON'T DIVE", "2B · BROUGHT OWN BAT", "CF · DOING BURPEES", "RF · FROM ACCOUNTING", "3B · 'PLAYED IN '88'"];
-    this.scabs = spots.map(([x, z], i) => { const f = this.makeFigure({ suit: looks[i][0], shirt: looks[i][0], tie: null, hair: "#3a2a1a", style: "full", cap: looks[i][1] });
+    const scabCast = [["06", "AngryPoint"], ["12", "SitPose"], ["08", "Yelling"], ["28", null], ["06", "SitVictory"], ["23", null], ["08", "Jog"], ["12", "ShakeNo"], ["33", null]];
+    this.scabs = spots.map(([x, z], i) => { const [mdl, act] = scabCast[i]; const f = this.makeFigure({ model: mdl, lo: true, tint: looks[i][0], force: act, walk: "Jog" });
+      if (act === "SitPose") f.m.position.y = -0.12;
       f.g.position.set(x, 0, z); f.g.rotation.y = Math.PI; f.g.add(this.makeLabel(names[i], subs[i], "#a3e635")); this.scene.add(f.g); return f; });
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), this.mats.white); this.scene.add(this.ball);
     // empty bleachers fans: 380 dots
-    for (let i = 0; i < 26; i++) { const s = this.makeFigure({ suit: "#64748b", tie: null, hair: "#222", style: "full" }); s.g.scale.setScalar(.7); s.g.position.set((Math.random() < .5 ? -1 : 1) * (25 + Math.random() * 8), 1 + Math.random() * 2, 34 + Math.random() * 30); s.g.rotation.y = s.g.position.x > 0 ? -Math.PI / 2 : Math.PI / 2; this.scene.add(s.g); }
+    const fans = this.lite ? 4 : 12, fanIds = ["06", "07", "12", "28", "23", "08"], fanClips = ["SitIdle", "SitDisapproval", "Sitting", "SitThumbs", "SitIdle", "SitTalk"];
+    for (let i = 0; i < fans; i++) { const side = i % 2 ? 1 : -1, row = 1 + (i * 7 % 5), top = 0.5 + row * 0.5;
+      const s = this.makeFigure({ model: fanIds[i % 6], lo: true, force: fanClips[(i * 5) % 6] }); s.g.position.set(side * (24 + row * 2), top - 0.46, 36 + (i * 37 % 26)); s.g.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; this.scene.add(s.g); (this.fans = this.fans || []).push(s); }
     // picket line just outside the gate
     this.pickets = [];
-    for (let i = 0; i < 5; i++) { const f = this.makeFigure({ suit: i === 0 ? "#1a1f2a" : "#3f3f46", tie: null, hair: "#6b4a2e", style: "full", beard: i === 0 ? "#5e4026" : null });
+    for (let i = 0; i < 5; i++) { const f = this.makeFigure({ model: ["08", "28", "12", "06", "23"][i], lo: true, idle: "Yelling", walk: "Walking" });
       const sign = canvasTex(256, 128, (x, w, h) => { x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); x.fillStyle = "#c8102e"; x.font = "700 52px Oswald, Impact"; x.fillText(i % 2 ? "NO CAP" : "LOCKED OUT", 14, 84); });
-      const sm = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), new THREE.MeshBasicMaterial({ map: sign, side: THREE.DoubleSide })); sm.position.set(0, 2.55, 0.15); f.g.add(sm);
+      const sm = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), new THREE.MeshBasicMaterial({ map: sign, side: THREE.DoubleSide })); sm.position.set(0, 2.15, 0.25); f.g.add(sm);
       f.g.position.set(-6 + i * 1.6, 0, 27.2); this.scene.add(f.g); this.pickets.push(f); }
   }
   lightsOut(i) { if (this.fieldLights[i]) this.fieldLights[i].intensity = 0; }
@@ -1062,12 +1113,12 @@ class LockoutWorld {
       if (d < 9) { const ty = Math.atan2(pos.x - r.g.position.x, pos.z - r.g.position.z); let dy = ty - r.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); r.g.rotation.y += dy * Math.min(1, dt * 4); }
       this.animFigure(r, dt, false, d < 6 ? 0.4 : 0); });
     // scab league
-    if (this.scabs) { this.scabs.forEach((f, i) => { if (i === 0) { f.arms[1].rotation.x = -2.6 + Math.sin(T * 1.2) * 1.6; this.animFigure(f, dt, false); f.arms[1].rotation.x = -2.6 + Math.sin(T * 1.2) * 1.6; }
-        else if (i === 1) { f.body.position.y = -0.35; f.legs.forEach(l => (l.rotation.x = -1.2)); }
-        else if (i % 2) { f.g.position.y = Math.abs(Math.sin(T * 4 + i)) * 0.3; this.animFigure(f, dt, false); f.arms.forEach((a, k) => (a.rotation.z = (k ? 1 : -1) * (1.2 + Math.sin(T * 8 + i) * 0.8))); }
-        else { const a = T * 0.8 + i; f.g.position.x += Math.cos(a) * dt * 1.5; f.g.position.z += Math.sin(a) * dt * 1.5; f.g.rotation.y = Math.atan2(Math.cos(a), Math.sin(a)); this.animFigure(f, dt, true); } });
+    if (this.scabs) { this.scabs.forEach((f, i) => { const circ = i === 3 || i === 5 || i === 8 || i === 6;
+        if (circ) { const a = T * 0.8 + i; f.g.position.x += Math.cos(a) * dt * 1.5; f.g.position.z += Math.sin(a) * dt * 1.5; f.g.rotation.y = Math.atan2(Math.cos(a), Math.sin(a)); }
+        this.animFigure(f, dt, circ); });
+      (this.fans || []).forEach(f => this.animFigure(f, dt, false));
       const bt = (T % 3.2) / 3.2; this.ball.position.set(0, 1.8 + Math.sin(bt * Math.PI) * 5, 37.5 - bt * 7);
-      (this.pickets || []).forEach((f, i) => { f.g.position.x = -6 + i * 1.6 + Math.sin(T * 0.7 + i) * 1.2; f.g.rotation.y = Math.cos(T * 0.7 + i) > 0 ? Math.PI / 2 : -Math.PI / 2; this.animFigure(f, dt, true); }); }
+      (this.pickets || []).forEach((f, i) => { f.g.position.x = -6 + i * 1.6 + Math.sin(T * 0.35 + i) * 1.2; f.g.rotation.y = Math.cos(T * 0.35 + i) > 0 ? Math.PI / 2 : -Math.PI / 2; this.animFigure(f, dt, true); }); }
     // gate unlock anim
     if (this.fieldOpen && this.unlockT !== undefined && this.unlockT < 2) { this.unlockT += dt; this.padlock.position.y = Math.max(-1.1, 1.25 - this.unlockT * 3); this.padlock.rotation.z += dt * 4; if (this.unlockT > 0.6) this.gate.position.y = Math.min(3, (this.unlockT - 0.6) * 2.4); }
     // near + labels + markers
@@ -1084,18 +1135,19 @@ class LockoutWorld {
     if (this.clickFx.material.opacity > 0) { this.clickFx.material.opacity -= dt * 1.6; this.clickFx.scale.multiplyScalar(1 + dt * 1.5); }
     // camera
     const tgtPos = new THREE.Vector3(), tgtLook = new THREE.Vector3();
-    if (this.mode === "podium") { tgtPos.set(0.6, 2.2, 29.2); tgtLook.set(0.4, 1.8, 33.9); }
+    if (this.mode === "podium") { tgtPos.set(0.5, 1.75, 30.6); tgtLook.set(0.3, 1.5, 33.9); }
     else if (this.focusId) {
       let subj = null; if (this.focusId === "manfred") subj = pos; else if (this.focusId === "tv") subj = new THREE.Vector3(32.6, 0.6, 0); else if (this.focusId === "press") subj = new THREE.Vector3(19.4, 0, 2.4); else if (this.focusId === "field") subj = new THREE.Vector3(0, 0, 40); else if (this.npcs[this.focusId]) subj = this.npcs[this.focusId].f.g.position;
-      if (this.focusId === "manfred") { const fwd = new THREE.Vector3(Math.sin(P.g.rotation.y), 0, Math.cos(P.g.rotation.y)); tgtPos.copy(pos).addScaledVector(fwd, 3.4).add(new THREE.Vector3(0.9, 0, 0)).setY(2.0); tgtLook.copy(pos).setY(1.75); }
+      if (this.focusId === "manfred") { const fwd = new THREE.Vector3(Math.sin(P.g.rotation.y), 0, Math.cos(P.g.rotation.y)); tgtPos.copy(pos).addScaledVector(fwd, 2.6).add(new THREE.Vector3(0.6, 0, 0)).setY(1.65); tgtLook.copy(pos).setY(1.55); }
       else if (this.focusId === "field") { tgtPos.set(4, 6, 27); tgtLook.set(0, 1, 42); }
       else if (this.focusId === "tv") { tgtPos.set(25.5, 2.6, 5.5); tgtLook.set(32.6, 2.4, 0); }
       else if (subj) { const dir = new THREE.Vector3(subj.x - pos.x, 0, subj.z - pos.z); if (dir.lengthSq() < 0.01) dir.set(0, 0, -1); dir.normalize(); const side = new THREE.Vector3(dir.z, 0, -dir.x);
-        const back = Math.min(2.6, 1.4 + dir.length()); tgtPos.copy(pos).addScaledVector(dir, -back).addScaledVector(side, -0.85).setY(2.55); tgtLook.copy(subj).setY(this.focusId === "tv" ? 2.3 : 1.85); }
-    } else { const off = this.zone === "F" ? new THREE.Vector3(0, 8, -9.5) : this.lite ? new THREE.Vector3(0, 15.5, 12) : new THREE.Vector3(0, 11.5, 9.5); tgtPos.copy(pos).add(off); tgtLook.copy(pos).setY(1.0); if (this.zone === "F") tgtLook.z += 4; }
+        const back = 1.35; tgtPos.copy(pos).addScaledVector(dir, -back).addScaledVector(side, -0.55).setY(1.85); tgtLook.copy(subj).setY(this.focusId === "tv" ? 2.3 : 1.55); }
+    } else { const off = this.zone === "F" ? new THREE.Vector3(0, 5.5, -7.5) : this.lite ? new THREE.Vector3(0, 10.5, 9) : new THREE.Vector3(0, 7.2, 7.4); tgtPos.copy(pos).add(off); tgtLook.copy(pos).setY(1.0); if (this.zone === "F") tgtLook.z += 4; }
     const k = Math.min(1, dt * (this.focusId ? 3.2 : 4.5)); this.camPos.lerp(tgtPos, k); this.camLook.lerp(tgtLook, k);
     this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
-    this.renderer.render(this.scene, this.camera);
+    this.keyLight.intensity += ((this.focusId || this.mode === "podium" ? 6 : 0) - this.keyLight.intensity) * Math.min(1, dt * 4);
+    if (this.composer) { this.grade.uniforms.uTime.value = T; this.composer.render(); } else this.renderer.render(this.scene, this.camera);
   };
   dispose() { cancelAnimationFrame(this.raf); window.removeEventListener("resize", this.onResize); window.removeEventListener("keydown", this.kd); window.removeEventListener("keyup", this.ku);
     this.canvas.removeEventListener("pointerdown", this.pd); this.canvas.removeEventListener("pointerup", this.pu); this.canvas.removeEventListener("pointermove", this.pm); this.renderer.dispose(); }
@@ -1433,6 +1485,19 @@ function FinalCard({ g, onReplay, onLegal, dm }) {
 /* =========================================================
    APP
    ========================================================= */
+function CastLoading({ p }) {
+  const pct = p === "err" ? 0 : Math.round((typeof p === "number" ? p : 0) * 100);
+  return (
+    <div className="fixed inset-0 z-40 grid place-items-center bg-[#05070f]">
+      <div className="w-[min(420px,86vw)] text-center">
+        <div className="osw uppercase tracking-[.3em] text-[11px] text-white/50">Marriott Salon B · Day 1</div>
+        <div className="anton uppercase text-4xl md:text-5xl gold-text mt-2">Calling in the cast</div>
+        <div className="mt-6 h-1.5 rounded-full bg-white/10 overflow-hidden"><div className="h-full gold-foil transition-all duration-300" style={{ width: pct + "%" }} /></div>
+        <div className="mono text-xs text-white/50 mt-3">{pct}% · counsel is reviewing the camera angles</div>
+      </div>
+    </div>);
+}
+
 function App() {
   const dm = useDeviceMode();
   const [screen, setScreen] = useState("title");
@@ -1440,12 +1505,17 @@ function App() {
   const [muted, setMuted] = useState(false);
   const [final, setFinal] = useState(null);
   const [runId, setRunId] = useState(0);
-  const ok3d = typeof THREE !== "undefined";
+  const ok3d = typeof THREE !== "undefined" && !!window.CAST_READY;
+  const [cast, setCast] = useState(window.CAST && CAST.ready ? "ready" : 0);
+  useEffect(() => { if (!window.CAST_READY) return; const on = e => setCast(c => (c === "ready" || c === "err" ? c : e.detail));
+    window.addEventListener("castprogress", on); CAST_READY.then(() => setCast("ready")).catch(err => { console.error(err); setCast("err"); });
+    return () => window.removeEventListener("castprogress", on); }, []);
   return (
     <div data-device={dm.mode} className="relative">
       {screen === "title" && <TitleScreen dm={dm} onStart={() => setScreen("game")} onLegal={() => setLegal(true)} />}
-      {screen === "game" && (ok3d ? <WorldGame key={runId} dm={dm} muted={muted} setMuted={setMuted} onLegal={() => setLegal(true)} onFinish={st => setFinal(st)} />
-        : <div className="min-h-[100dvh] grid place-items-center p-6 text-center">3D engine failed to load. Check your connection and refresh.</div>)}
+      {screen === "game" && ok3d && cast !== "ready" && <CastLoading p={cast} />}
+      {screen === "game" && (ok3d && cast === "ready" ? <WorldGame key={runId} dm={dm} muted={muted} setMuted={setMuted} onLegal={() => setLegal(true)} onFinish={st => setFinal(st)} />
+        : !ok3d || cast === "err" ? <div className="min-h-[100dvh] grid place-items-center p-6 text-center">3D engine failed to load. Check your connection and refresh.</div> : null)}
       {screen === "game" && final && <FinalCard g={final} dm={dm} onLegal={() => setLegal(true)} onReplay={() => { setFinal(null); setRunId(r => r + 1); sfx("organ"); }} />}
       {legal && <LegalModal onClose={() => setLegal(false)} />}
     </div>
